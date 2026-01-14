@@ -11,6 +11,8 @@ from pathlib import Path
 import sys
 from typing import Any
 
+from json_repair import repair_json
+
 # Add project root to path
 _project_root = Path(__file__).parent.parent.parent.parent
 if str(_project_root) not in sys.path:
@@ -105,7 +107,17 @@ class IdeaGenerationWorkflow(BaseAgent):
         self.logger.debug(f"LLM response length: {len(response)} chars")
 
         try:
-            result = json.loads(response)
+            if not response or not response.strip():
+                self.logger.warning("LLM returned empty response")
+                result = {}
+            else:
+                try:
+                    result = json.loads(response)
+                except json.JSONDecodeError:
+                    self.logger.warning("Failed to parse JSON, attempting repair")
+                    repaired = repair_json(response)
+                    result = json.loads(repaired)
+            
             filtered = result.get("filtered_points", [])
 
             self.logger.info(
@@ -176,7 +188,17 @@ class IdeaGenerationWorkflow(BaseAgent):
         self.logger.debug(f"LLM response length: {len(response)} chars")
 
         try:
-            result = json.loads(response)
+            if not response or not response.strip():
+                self.logger.warning("LLM returned empty response")
+                result = {}
+            else:
+                try:
+                    result = json.loads(response)
+                except json.JSONDecodeError:
+                    self.logger.warning("Failed to parse JSON, attempting repair")
+                    repaired = repair_json(response)
+                    result = json.loads(repaired)
+            
             ideas = result.get("research_ideas", [])
             self.logger.info(f"Generated {len(ideas)} research ideas")
             # Ensure at least 5
@@ -259,7 +281,17 @@ class IdeaGenerationWorkflow(BaseAgent):
         self.logger.debug(f"LLM response length: {len(response)} chars")
 
         try:
-            result = json.loads(response)
+            if not response or not response.strip():
+                self.logger.warning("LLM returned empty response")
+                result = {}
+            else:
+                try:
+                    result = json.loads(response)
+                except json.JSONDecodeError:
+                    self.logger.warning("Failed to parse JSON, attempting repair")
+                    repaired = repair_json(response)
+                    result = json.loads(repaired)
+            
             kept = result.get("kept_ideas", [])
             rejected = result.get("rejected_ideas", [])
             reasons = result.get("reasons", {})

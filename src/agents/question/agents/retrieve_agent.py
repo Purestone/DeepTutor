@@ -10,6 +10,8 @@ import asyncio
 import json
 from typing import Any
 
+from json_repair import repair_json
+
 from src.agents.base_agent import BaseAgent
 from src.tools.rag_tool import rag_search
 
@@ -132,7 +134,21 @@ class RetrieveAgent(BaseAgent):
                 stage="generate_queries",
             )
 
-            data = json.loads(response)
+            if not response or not response.strip():
+                self.logger.warning("LLM returned empty response for query generation")
+                data = {}
+            else:
+                try:
+                    data = json.loads(response)
+                except json.JSONDecodeError:
+                    self.logger.warning("Failed to parse query JSON, attempting repair")
+                    try:
+                        repaired = repair_json(response)
+                        data = json.loads(repaired)
+                    except Exception as e:
+                        self.logger.error(f"JSON repair failed: {e}")
+                        data = {}
+            
             queries_raw = data.get("queries", [])
 
             # Ensure queries is a list

@@ -8,6 +8,8 @@ from pathlib import Path
 import sys
 from typing import Any
 
+from json_repair import repair_json
+
 # Add project root to path
 _project_root = Path(__file__).parent.parent.parent.parent
 if str(_project_root) not in sys.path:
@@ -97,7 +99,17 @@ class MaterialOrganizerAgent(BaseAgent):
         self.logger.debug(f"LLM response length: {len(response)} chars")
 
         try:
-            result = json.loads(response)
+            if not response or not response.strip():
+                self.logger.warning("LLM returned empty response")
+                result = {}
+            else:
+                try:
+                    result = json.loads(response)
+                except json.JSONDecodeError:
+                    self.logger.warning("Failed to parse JSON, attempting repair")
+                    repaired = repair_json(response)
+                    result = json.loads(repaired)
+            
             knowledge_points = result.get("knowledge_points", [])
             self.logger.info(f"Extracted {len(knowledge_points)} knowledge points")
 
@@ -143,7 +155,18 @@ class MaterialOrganizerAgent(BaseAgent):
                 system_prompt=system_prompt,
                 response_format={"type": "json_object"},
             )
-            result = json.loads(response)
+            
+            if not response or not response.strip():
+                self.logger.warning("LLM returned empty response in fallback")
+                result = {}
+            else:
+                try:
+                    result = json.loads(response)
+                except json.JSONDecodeError:
+                    self.logger.warning("Failed to parse JSON in fallback, attempting repair")
+                    repaired = repair_json(response)
+                    result = json.loads(repaired)
+            
             knowledge_points = result.get("knowledge_points", [])
 
             validated_points = []

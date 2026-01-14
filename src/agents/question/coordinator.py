@@ -13,8 +13,11 @@ from collections.abc import Callable
 from datetime import datetime
 import json
 from pathlib import Path
+import re
 import sys
 from typing import Any
+
+from json_repair import repair_json
 
 # Add project root for imports
 project_root = Path(__file__).parent.parent.parent.parent
@@ -541,7 +544,33 @@ class AgentCoordinator:
                 temperature=0.3,
             )
 
-            data = json.loads(response)
+            # Handle empty response
+            if not response or not response.strip():
+                self.logger.warning("LLM returned empty response for plan generation")
+                data = {}
+            else:
+                # Try to extract JSON from markdown code blocks if present
+                extracted_response = response
+                if "```" in response:
+                    json_match = re.search(r"```(?:json)?\s*\n?(.*?)```", response, re.DOTALL)
+                    if json_match:
+                        extracted_response = json_match.group(1).strip()
+                        self.logger.debug("Extracted JSON from markdown code block")
+                
+                try:
+                    data = json.loads(extracted_response)
+                except json.JSONDecodeError as parse_error:
+                    self.logger.warning("Failed to parse plan JSON, attempting repair")
+                    self.logger.debug(f"Original response: {extracted_response[:500]}")  # Log first 500 chars
+                    try:
+                        repaired = repair_json(extracted_response)
+                        data = json.loads(repaired)
+                        self.logger.info("Successfully repaired plan JSON")
+                    except Exception as repair_error:
+                        self.logger.error(f"JSON repair failed: {repair_error}")
+                        self.logger.debug(f"Repair error details: {repr(repair_error)}")
+                        data = {}
+            
             focuses = data.get("focuses", [])
             if not isinstance(focuses, list):
                 focuses = []

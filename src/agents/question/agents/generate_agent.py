@@ -10,6 +10,8 @@ import json
 import re
 from typing import Any
 
+from json_repair import repair_json
+
 from src.agents.base_agent import BaseAgent
 
 
@@ -270,6 +272,16 @@ class GenerateAgent(BaseAgent):
                 question = json.loads(fixed_content)
             except json.JSONDecodeError:
                 pass
+
+        # Strategy 4: Use json-repair library for aggressive repair
+        if question is None:
+            try:
+                self.logger.warning("Attempting JSON repair with json-repair library")
+                repaired_json = repair_json(json_content)
+                question = json.loads(repaired_json)
+                self.logger.info("Successfully repaired malformed JSON")
+            except Exception as e:
+                self.logger.error(f"JSON repair failed: {e}")
 
         if question is None:
             raise ValueError(f"Failed to parse question JSON: {parse_error}") from parse_error
